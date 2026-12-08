@@ -36,7 +36,9 @@ export default function Document() {
           {bail
             ? <p>{bail.statut === 'signe' ? 'Bail signé, avec cet état des lieux en annexe.' : 'Bail en cours de préparation.'}</p>
             : <p>Créez le bail meublé de ce locataire : il est prérempli avec ce logement et cet état des lieux, qui y sera annexé.</p>}
-          <button className={bail ? 'secondaire' : ''} onClick={async () => nav(`/bail/${bail ? bail.id : (await creerBail(id)).id}`)}>
+          <button className={bail ? 'secondaire' : ''} onClick={async () => {
+            try { nav(`/bail/${bail ? bail.id : (await creerBail(id)).id}`) } catch (e) { alert('Création du bail impossible : ' + (e as Error).message) }
+          }}>
             {bail ? 'Ouvrir le bail' : 'Créer le bail'}
           </button>
         </section>

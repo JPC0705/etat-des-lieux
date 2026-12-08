@@ -48,6 +48,11 @@ export default function Accueil() {
                 <small>{b.champs.dateEffet ? new Date(String(b.champs.dateEffet)).toLocaleDateString('fr-FR') : ''}</small>
               </Link>
             ))}
+            {signes.filter((e) => e.type === 'entree' && !(baux ?? []).some((b) => b.edlEntreeId === e.id)).slice(0, 1).map((e) => (
+              <Link key={'bail-' + e.id} to={`/edl/${e.id}/document`} className="ligne-lien">
+                <span>Créer le bail de {e.locataire.nom || 'ce locataire'}</span><small>›</small>
+              </Link>
+            ))}
             <div className="ligne">
               <Link className="bouton secondaire petit" to={`/logement/${l.id}/inventaire`}>Inventaire</Link>
               <Link className="bouton petit" to={`/edl/nouveau/${l.id}`}>Nouvel état des lieux</Link>
