@@ -2,6 +2,7 @@ import { useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db'
 import { Ecran } from '../components/ui'
+import SupprimerEdl from '../components/SupprimerEdl'
 import { formatDate, nomFichierPdf, partagerOuTelecharger } from '../lib/pdf'
 import type { DocEdl } from '../lib/model'
 import { exporterSauvegarde } from '../lib/backup'
@@ -33,6 +34,7 @@ export default function Document() {
           Exporter une sauvegarde
         </button>
       </section>
+      <SupprimerEdl edl={edl} />
     </Ecran>
   )
 }

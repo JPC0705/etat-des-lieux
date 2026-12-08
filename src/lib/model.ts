@@ -76,8 +76,18 @@ async function supprimerEdlInterne(edlId: string) {
   await db.edls.delete(edlId)
 }
 
+/** Supprime un état des lieux, ses constats et ses photos. Les sorties en cours qui y étaient liées perdent la comparaison. */
 export async function supprimerEdl(edlId: string) {
-  await db.transaction('rw', [db.edls, db.constats, db.releves, db.remises, db.photos], () => supprimerEdlInterne(edlId))
+  await db.transaction('rw', [db.edls, db.constats, db.releves, db.remises, db.photos], async () => {
+    const liees = await db.edls.filter((e) => e.entreeId === edlId && e.statut === 'brouillon').toArray()
+    for (const s of liees) await db.edls.update(s.id, { entreeId: undefined })
+    await supprimerEdlInterne(edlId)
+  })
+}
+
+/** Sorties qui s'appuient sur cet état des lieux d'entrée. */
+export async function sortiesLiees(edlId: string) {
+  return db.edls.filter((e) => e.entreeId === edlId).toArray()
 }
 
 export function maintenantLocal() {

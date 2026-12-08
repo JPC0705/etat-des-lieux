@@ -3,7 +3,8 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Edl, type Personne, type TypeEdl } from '../db'
 import { Champ, Choix, Ecran } from '../components/ui'
-import { creerEdl, derniereEntreeSignee, supprimerEdl } from '../lib/model'
+import { creerEdl, derniereEntreeSignee } from '../lib/model'
+import SupprimerEdl from '../components/SupprimerEdl'
 import { formatDate } from '../lib/pdf'
 
 /** Création d'un état des lieux : type, date, parties (F2 à F4). */
@@ -64,11 +65,7 @@ export function EdlPreparation() {
         <Champ label="Nom" value={e.mandataire?.nom ?? ''} onChange={(v) => pers('mandataire', { nom: v })} />
         <Champ label="Adresse" value={e.mandataire?.adresse ?? ''} onChange={(v) => pers('mandataire', { adresse: v })} />
       </section>
-      {!verrou && (
-        <button className="danger" onClick={async () => {
-          if (confirm('Supprimer cet état des lieux en cours et ses photos ?')) { await supprimerEdl(id); nav('/', { replace: true }) }
-        }}>Supprimer cet état des lieux</button>
-      )}
+      {!verrou && <SupprimerEdl edl={e} />}
     </Ecran>
   )
 }

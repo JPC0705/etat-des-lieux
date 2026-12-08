@@ -2,6 +2,7 @@ import { Link, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db'
 import { Ecran } from '../components/ui'
+import SupprimerEdl from '../components/SupprimerEdl'
 import { calculerEcarts, construireDocument, ligneVue } from '../lib/model'
 import { formatDate } from '../lib/pdf'
 
@@ -49,6 +50,7 @@ export default function Visite() {
           <span>Clés remises</span><small>{cles}/{doc.cles.length}</small>
         </Link>
       </nav>
+      {edl.statut === 'brouillon' && <SupprimerEdl edl={edl} />}
     </Ecran>
   )
 }
