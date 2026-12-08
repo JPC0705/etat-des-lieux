@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, uid, type Piece } from '../db'
 import { Ecran } from '../components/ui'
+import AjoutElement from '../components/AjoutElement'
 import { ajouterPiece } from '../lib/model'
 import { MEUBLE_OBLIGATOIRE, MODELES_PIECES } from '../templates'
 
@@ -86,11 +87,8 @@ export default function Inventaire() {
                       <button className="icone" aria-label={`Supprimer ${e.nom}`} onClick={() => db.elements.delete(e.id)}>✕</button>
                     </div>
                   ))}
+                  <AjoutElement logementId={id} pieceId={p.id} nomPiece={p.nom} dejaLa={els.map((e) => e.nom)} />
                   <div className="ligne">
-                    <button className="secondaire petit" onClick={() =>
-                      db.elements.add({ id: uid(), logementId: id, pieceId: p.id, nom: 'Nouvel élément', quantite: 1, ordre: els.length })}>
-                      Ajouter un élément
-                    </button>
                     <button className="danger petit" onClick={async () => {
                       if (!confirm(`Supprimer la pièce « ${p.nom} » et ses éléments ?`)) return
                       await db.elements.bulkDelete(els.map((e) => e.id)); await db.pieces.delete(p.id)

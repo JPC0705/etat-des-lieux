@@ -17,14 +17,42 @@ export const MEUBLE_OBLIGATOIRE: { code: string; label: string; piece: string; e
 
 const BASE = ['Sol', 'Murs', 'Plafond', 'Porte', 'Prises électriques', 'Interrupteurs', 'Éclairage']
 
+/** Éléments posés à la création de chaque pièce. */
 export const MODELES_PIECES: Record<string, string[]> = {
-  'Entrée': [...BASE, 'Porte palière et serrure', 'Interphone'],
-  'Séjour': [...BASE, 'Fenêtres', 'Volets', 'Radiateur', 'Canapé'],
-  'Cuisine': [...BASE, 'Fenêtres', 'Évier et robinetterie', 'Plan de travail', 'Placards', 'Hotte'],
-  'Chambre': [...BASE, 'Fenêtres', 'Radiateur', 'Placard', 'Table de chevet'],
-  "Salle d'eau": [...BASE.filter((x) => x !== 'Prises électriques'), 'Douche ou baignoire', 'Lavabo et robinetterie', 'Miroir', 'Ventilation'],
-  'WC': ['Sol', 'Murs', 'Plafond', 'Porte', 'Éclairage', 'Cuvette et abattant', 'Chasse d\'eau'],
-  'Autre': [...BASE],
+  'Entrée': [...BASE, 'Porte palière et serrure', 'Interphone', 'Placard', 'Patère ou portemanteau'],
+  'Séjour': [...BASE, 'Fenêtres', 'Volets', 'Rideaux', 'Radiateur', 'Canapé', 'Table basse', 'Meuble TV'],
+  'Cuisine': [...BASE, 'Fenêtres', 'Volets', 'Radiateur', 'Évier et robinetterie', 'Plan de travail', 'Placards', 'Hotte', 'Table et chaises', 'Poubelle'],
+  'Chambre': [...BASE, 'Fenêtres', 'Radiateur', 'Placard ou armoire', 'Table de chevet', 'Lampe de chevet', 'Bureau et chaise'],
+  "Salle d'eau": [...BASE, 'Fenêtre', 'Radiateur ou sèche-serviettes', 'Douche ou baignoire', 'Pare-douche ou rideau', 'Lavabo et robinetterie', 'Miroir', 'Meuble de rangement', 'Ventilation'],
+  'WC': ['Sol', 'Murs', 'Plafond', 'Porte', 'Éclairage', 'Cuvette et abattant', "Chasse d'eau", 'Lave-mains', 'Ventilation', 'Dérouleur papier'],
+  'Autre': [...BASE, 'Fenêtres', 'Radiateur'],
+}
+
+/** Catalogue proposé en un toucher pour compléter une pièce (inventaire et visite). */
+export const SUGGESTIONS: Record<string, string[]> = {
+  'Toutes': [
+    'Sol', 'Murs', 'Plafond', 'Porte', 'Fenêtres', 'Volets', 'Rideaux', 'Stores', 'Radiateur', 'Climatisation',
+    'Prises électriques', 'Interrupteurs', 'Éclairage', 'Luminaires', 'Détecteur de fumée', 'Plinthes', 'Placard',
+    'Étagères de rangement', 'Table et chaises', 'Miroir', 'Tableau électrique', 'Prise TV / internet',
+  ],
+  'Entrée': ['Porte palière et serrure', 'Interphone', 'Patère ou portemanteau', 'Meuble à chaussures', 'Aspirateur', 'Balai et serpillière', 'Fer et table à repasser'],
+  'Séjour': ['Canapé', 'Fauteuil', 'Table basse', 'Meuble TV', 'Télévision', 'Bibliothèque', 'Tapis', 'Lampadaire', 'Canapé-lit'],
+  'Cuisine': [
+    'Évier et robinetterie', 'Plan de travail', 'Placards', 'Hotte', 'Plaques de cuisson', 'Four', 'Micro-ondes',
+    'Réfrigérateur avec freezer', 'Congélateur', 'Lave-vaisselle', 'Lave-linge', 'Bouilloire', 'Cafetière', 'Grille-pain',
+    'Vaisselle (assiettes, verres, couverts)', 'Ustensiles de cuisine', 'Casseroles et poêles', 'Poubelle', 'Crédence', 'Tabourets',
+  ],
+  'Chambre': ['Lit', 'Matelas', 'Sommier', 'Couette ou couverture', 'Oreillers', 'Protège-matelas', 'Placard ou armoire', 'Commode', 'Table de chevet', 'Lampe de chevet', 'Bureau et chaise', 'Rideaux occultants'],
+  "Salle d'eau": ['Douche ou baignoire', 'Pare-douche ou rideau', 'Lavabo et robinetterie', 'Meuble vasque', 'Sèche-serviettes', 'Ventilation', 'Lave-linge', 'Sèche-linge', 'Porte-serviettes', 'WC'],
+  'WC': ['Cuvette et abattant', "Chasse d'eau", 'Lave-mains', 'Dérouleur papier', 'Brosse WC', 'Ventilation'],
+  'Autre': [],
+}
+
+/** Suggestions pour une pièce, sans les éléments qu'elle a déjà. */
+export function suggestionsPour(nomPiece: string, dejaLa: string[]): string[] {
+  const deja = new Set(dejaLa.map((n) => n.toLowerCase()))
+  const liste = [...(SUGGESTIONS[modeleDe(nomPiece)] ?? []), ...SUGGESTIONS['Toutes']]
+  return [...new Set(liste)].filter((n) => !deja.has(n.toLowerCase()))
 }
 
 export const COMPTEURS_DEFAUT = ['Eau froide', 'Eau chaude', 'Électricité HP', 'Électricité HC', 'Gaz']

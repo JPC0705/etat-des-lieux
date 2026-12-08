@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, ETATS, etatLabel, type Constat, type Etat } from '../db'
 import { Choix, Compteur, Ecran, Photos, TexteAuto } from '../components/ui'
+import AjoutElement from '../components/AjoutElement'
 import { construireDocument, ligneVue, majConstat, type LigneElement } from '../lib/model'
 import { COMMENTAIRES_RAPIDES } from '../templates'
 
@@ -38,6 +39,10 @@ export default function PieceVisite() {
           onToggle={() => setOuvert(actif === e.elementId ? '' : e.elementId)}
           onActiver={() => setOuvert(e.elementId)} />
       ))}
+      {!verrou && (
+        <AjoutElement logementId={edl.logementId} pieceId={piece.id} nomPiece={piece.nom}
+          dejaLa={piece.elements.map((e) => e.nom)} onAjout={(eid) => setOuvert(eid)} />
+      )}
     </Ecran>
   )
 }

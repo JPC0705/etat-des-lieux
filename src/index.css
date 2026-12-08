@@ -127,3 +127,4 @@ details summary { cursor: pointer; min-height: 36px; display: flex; align-items:
   .actions { justify-content: flex-end; }
   .actions > * { flex: 0 1 auto; }
 }
+.ajout-element { display: flex; flex-direction: column; gap: .5rem; padding: .8rem; border: 1px dashed var(--bord); border-radius: 10px; background: var(--carte); }

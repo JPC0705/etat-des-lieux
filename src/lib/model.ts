@@ -308,3 +308,14 @@ export async function majConstat(edlId: string, elementId: string, patch: Partia
   })
 }
 
+
+/** Ajoute un élément à une pièce de l'inventaire. S'il correspond à un élément obligatoire du meublé encore absent, il est marqué comme tel. */
+export async function ajouterElement(logementId: string, pieceId: string, nom: string) {
+  const els = await db.elements.where('logementId').equals(logementId).toArray()
+  const codes = new Set(els.map((e) => e.meubleCode).filter(Boolean))
+  const m = MEUBLE_OBLIGATOIRE.find((x) => x.element.toLowerCase() === nom.toLowerCase() && !codes.has(x.code))
+  const ordre = els.filter((e) => e.pieceId === pieceId).length
+  const id = uid()
+  await db.elements.add({ id, logementId, pieceId, nom, quantite: 1, ordre, meubleCode: m?.code })
+  return id
+}

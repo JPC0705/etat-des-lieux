@@ -45,6 +45,11 @@ async function faireVisite(modif) {
         await page.getByRole('button', { name: 'Neuf' }).click()
         await page.locator('input[capture]').setInputFiles('tests/photo.jpg')
         await page.waitForSelector('.vignette img')
+        // Compléter la pièce pendant la visite
+        await page.getByRole('button', { name: 'Ajouter un élément' }).click()
+        await page.getByRole('button', { name: '+ Radiateur' }).click()
+        await page.waitForSelector('.element-tete:has-text("Radiateur")')
+        await shot('03b-ajout-element')
       }
       await shot(modif ? '05-element-sortie' : '03-element')
     }
