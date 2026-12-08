@@ -92,15 +92,9 @@ async function signer(prefix) {
   await dl.saveAs(`${OUT}/${prefix}.pdf`)
 }
 
+// Bail signé avant l'état des lieux d'entrée
 await page.goto(B)
-await page.getByRole('link', { name: 'Nouvel état des lieux' }).click()
-await page.getByRole('button', { name: 'Continuer' }).click()
-await page.getByRole('button', { name: 'Commencer la visite' }).click()
-await faireVisite(false)
-await signer('entree')
-
-// Bail lié à l'entrée signée
-await page.getByRole('button', { name: 'Créer le bail' }).click()
+await page.getByRole('button', { name: 'Nouveau bail' }).click()
 await page.waitForSelector('text=Bail meublé')
 const remplir = async (label, v) => page.getByLabel(label, { exact: false }).first().fill(v)
 const choisir = async (groupe, option) => page.getByRole('group', { name: groupe, exact: true }).getByRole('button', { name: option, exact: true }).click()
@@ -133,10 +127,24 @@ for (const n of [0, 1]) {
   await page.waitForTimeout(500)
 }
 await page.waitForSelector('text=Bail signé', { timeout: 30000 })
-await shot('07b-bail-signe')
-const [dlb] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /Partager ou télécharger/ }).click()])
+await page.waitForSelector('text=sera rattaché automatiquement dès sa signature')
+console.log('bail signé avant l’entrée')
+await page.goto(B)
+await page.goto(B)
+await page.getByRole('link', { name: 'Nouvel état des lieux' }).click()
+await page.getByRole('button', { name: 'Continuer' }).click()
+await page.getByRole('button', { name: 'Commencer la visite' }).click()
+await faireVisite(false)
+await signer('entree')
+
+// Le bail signé avant l'entrée doit s'y rattacher automatiquement
+await page.goto(B)
+await page.getByRole('link', { name: /Bail signé/ }).click()
+await page.waitForSelector('text=rattaché : il est joint à la fin du PDF')
+const [dlb] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Bail + état des lieux (PDF)' }).click()])
 await dlb.saveAs(`${OUT}/bail.pdf`)
-console.log('bail signé')
+await shot('07b-bail-signe')
+console.log('bail rattaché à l’entrée')
 
 await page.goto(B)
 await shot('07-accueil')

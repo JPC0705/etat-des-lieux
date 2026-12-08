@@ -1,10 +1,12 @@
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { creerBail } from '../lib/bail'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db'
 import { Ecran } from '../components/ui'
 import { formatDate } from '../lib/pdf'
 
 export default function Accueil() {
+  const nav = useNavigate()
   const logements = useLiveQuery(() => db.logements.orderBy('createdAt').toArray(), [])
   const edls = useLiveQuery(() => db.edls.toArray(), [])
   const baux = useLiveQuery(() => db.baux.toArray(), [])
@@ -48,13 +50,9 @@ export default function Accueil() {
                 <small>{b.champs.dateEffet ? new Date(String(b.champs.dateEffet)).toLocaleDateString('fr-FR') : ''}</small>
               </Link>
             ))}
-            {signes.filter((e) => e.type === 'entree' && !(baux ?? []).some((b) => b.edlEntreeId === e.id)).slice(0, 1).map((e) => (
-              <Link key={'bail-' + e.id} to={`/edl/${e.id}/document`} className="ligne-lien">
-                <span>Créer le bail de {e.locataire.nom || 'ce locataire'}</span><small>›</small>
-              </Link>
-            ))}
             <div className="ligne">
               <Link className="bouton secondaire petit" to={`/logement/${l.id}/inventaire`}>Inventaire</Link>
+              <button className="secondaire petit" onClick={async () => nav(`/bail/${(await creerBail(l.id)).id}`)}>Nouveau bail</button>
               <Link className="bouton petit" to={`/edl/nouveau/${l.id}`}>Nouvel état des lieux</Link>
             </div>
           </section>

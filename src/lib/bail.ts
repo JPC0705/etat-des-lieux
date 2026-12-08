@@ -20,6 +20,9 @@ export interface Champ {
 }
 export interface Section { id: string; titre: string; champs: Champ[]; texte?: string; siTexte?: (c: Champs) => boolean }
 
+/** Annexe obligatoire : l'état des lieux d'entrée (rattaché dès qu'il est signé). */
+export const ANNEXE_EDL = 'État des lieux d’entrée, inventaire et état détaillé du mobilier'
+
 const oui = (k: string) => (c: Champs) => c[k] === true
 const egal = (k: string, v: string) => (c: Champs) => c[k] === v
 
@@ -54,7 +57,7 @@ export const SECTIONS: Section[] = [
       { k: 'logement.pieces', label: 'Nombre de pièces principales', type: 'number', obligatoire: true },
       { k: 'logement.autresParties', label: 'Autres parties du logement', type: 'cases', options: ['Grenier', 'Comble aménagé ou non', 'Terrasse', 'Balcon', 'Loggia', 'Jardin'] },
       { k: 'logement.autresPartiesAutre', label: 'Autres parties (autre)' },
-      { k: 'logement.equipements', label: 'Éléments d’équipement du logement', type: 'textarea', aide: 'Construit pièce par pièce à partir de l’état des lieux d’entrée (éléments présents).' },
+      { k: 'logement.equipements', label: 'Éléments d’équipement du logement', type: 'textarea', aide: 'Construit pièce par pièce à partir de l’inventaire de référence du logement.' },
       { k: 'logement.chauffage', label: 'Production de chauffage', type: 'choix', options: ['Individuel', 'Collectif'], obligatoire: true },
       { k: 'logement.chauffageRepartition', label: 'Modalités de répartition de la consommation de chauffage', si: egal('logement.chauffage', 'Collectif') },
       { k: 'logement.eauChaude', label: 'Production d’eau chaude sanitaire', type: 'choix', options: ['Individuel', 'Collectif'], obligatoire: true },
@@ -137,7 +140,7 @@ export const SECTIONS: Section[] = [
     id: 'annexes', titre: 'XI. Annexes', champs: [
       {
         k: 'annexes', label: 'Pièces annexées au contrat', type: 'cases', options: [
-          'État des lieux d’entrée, inventaire et état détaillé du mobilier (joint à la fin de ce document)',
+          ANNEXE_EDL,
           'Notice d’information relative aux droits et obligations des locataires et des bailleurs',
           'Diagnostic de performance énergétique',
           'Constat de risque d’exposition au plomb (immeubles d’avant 1949)',
@@ -198,50 +201,70 @@ export async function equipementsDepuisEdl(edlId: string): Promise<string> {
 }
 
 
-export async function creerBail(edlEntreeId: string): Promise<Bail> {
-  const edl = await db.edls.get(edlEntreeId)
-  if (!edl) throw new Error('État des lieux introuvable')
-  const l = await db.logements.get(edl.logementId)
+/** Équipements attendus, pièce par pièce, d'après l'inventaire de référence du logement. */
+export async function equipementsDepuisInventaire(logementId: string): Promise<string> {
+  const [pieces, elements] = await Promise.all([
+    db.pieces.where('logementId').equals(logementId).sortBy('ordre'),
+    db.elements.where('logementId').equals(logementId).sortBy('ordre'),
+  ])
+  return pieces.map((p) => {
+    const els = elements.filter((e) => e.pieceId === p.id && !STRUCTURE.test(e.nom.trim()))
+      .map((e) => (e.quantite > 1 ? `${e.nom} (${e.quantite})` : e.nom))
+    return els.length ? `${p.nom} : ${els.join(', ')}` : ''
+  }).filter(Boolean).join('\n')
+}
+
+/** Texte complet du champ « équipements » : en-tête + liste pièce par pièce. */
+export async function texteEquipements(logementId: string): Promise<string> {
+  const pieces = await db.pieces.where('logementId').equals(logementId).toArray()
+  const eau = pieces.filter((p) => ["Salle d'eau", 'WC'].includes(modeleDe(p.nom))).map((p) => p.nom)
+  return [
+    pieces.some((p) => modeleDe(p.nom) === 'Cuisine') && 'Cuisine équipée.',
+    eau.length > 0 && `Installations sanitaires : ${eau.join(', ')}.`,
+    'Logement meublé conformément au décret n° 2015-981 (inventaire et état détaillé du mobilier dans l’état des lieux d’entrée annexé).',
+    '',
+    await equipementsDepuisInventaire(logementId),
+  ].filter((x) => x !== false).join('\n')
+}
+
+/** Crée un bail depuis le logement ; l'état des lieux d'entrée s'y rattachera une fois signé. */
+export async function creerBail(logementId: string, edlEntreeId?: string): Promise<Bail> {
+  const l = await db.logements.get(logementId)
   if (!l) throw new Error('Logement introuvable')
+  const edl = edlEntreeId ? await db.edls.get(edlEntreeId) : undefined
+  const parties = edl ?? { proprietaire: l.proprietaire, locataire: l.locataire, mandataire: l.mandataire }
   const pieces = await db.pieces.where('logementId').equals(l.id).toArray()
   const principales = pieces.filter((p) => ['Séjour', 'Chambre'].includes(modeleDe(p.nom))).length
-  const eau = pieces.filter((p) => ["Salle d'eau", 'WC'].includes(modeleDe(p.nom))).map((p) => p.nom)
-  const contact = edl.locataire.contact ?? ''
+  const contact = parties.locataire.contact ?? ''
   const annexes = (l.annexes ?? '').toLowerCase()
   const champs: Champs = {
-    'bailleur.nom': edl.proprietaire.nom,
-    'bailleur.adresse': edl.proprietaire.adresse,
+    'bailleur.nom': parties.proprietaire.nom,
+    'bailleur.adresse': parties.proprietaire.adresse,
     'bailleur.qualite': 'Personne physique',
-    'mandataire.nom': edl.mandataire?.nom || undefined,
-    'mandataire.adresse': edl.mandataire?.adresse || undefined,
-    'locataire.nom': edl.locataire.nom,
+    'mandataire.nom': parties.mandataire?.nom || undefined,
+    'mandataire.adresse': parties.mandataire?.adresse || undefined,
+    'locataire.nom': parties.locataire.nom,
     'locataire.email': contact.includes('@') ? contact : undefined,
     'logement.adresse': l.adresse,
     'logement.batiment': [l.etage && `étage ${l.etage}`, l.porte && `porte ${l.porte}`].filter(Boolean).join(', '),
     'logement.surface': l.surface ? Number(l.surface) : undefined,
     'logement.pieces': principales || undefined,
-    'logement.equipements': [
-      pieces.some((p) => modeleDe(p.nom) === 'Cuisine') && 'Cuisine équipée.',
-      eau.length && `Installations sanitaires : ${eau.join(', ')}.`,
-      'Logement meublé conformément au décret n° 2015-981 (inventaire détaillé dans l’état des lieux annexé).',
-      '',
-      await equipementsDepuisEdl(edlEntreeId),
-    ].filter((x) => x !== false && x !== 0).join('\n'),
+    'logement.equipements': await texteEquipements(l.id),
     destination: 'Usage d’habitation',
     accessoires: ['Cave', 'Parking', 'Garage'].filter((a) => annexes.includes(a.toLowerCase())),
     accessoiresDetail: l.annexes || undefined,
-    dateEffet: edl.date.slice(0, 10),
+    dateEffet: (edl?.date ?? new Date().toISOString()).slice(0, 10),
     duree: '1 an',
     'charges.modalite': 'Provisions sur charges avec régularisation annuelle',
     'paiement.jour': 5,
     annexes: [
-      'État des lieux d’entrée, inventaire et état détaillé du mobilier (joint à la fin de ce document)',
+      ANNEXE_EDL,
       'Notice d’information relative aux droits et obligations des locataires et des bailleurs',
       'Diagnostic de performance énergétique',
       'État des risques et pollutions',
     ],
   }
-  const bail: Bail = { id: uid(), logementId: l.id, edlEntreeId, champs, statut: 'brouillon', createdAt: Date.now() }
+  const bail: Bail = { id: uid(), logementId: l.id, edlEntreeId: edl?.id, champs, statut: 'brouillon', createdAt: Date.now() }
   await db.baux.add(bail)
   return bail
 }
@@ -362,7 +385,10 @@ export async function genererPdfBail(b: { champs: Champs; sigBailleur?: Signatur
       if (!ch.obligatoire && !rempli(v) && ch.type !== 'oui-non') continue
       if (ch.type === 'cases' && Array.isArray(v)) {
         ecrire(`${ch.label} :`, { gras: true })
-        for (const x of v) ecrire(`[X] ${x}`, { x: M + 12 })
+        for (const x of v) {
+          const edlAnnexe = x.startsWith('État des lieux d’entrée')
+          ecrire(`[X] ${edlAnnexe ? ANNEXE_EDL + (edlPdf ? ' (joint à la fin de ce document)' : ' (établi lors de la remise des clés)') : x}`, { x: M + 12 })
+        }
         continue
       }
       let txt = ch.type === 'oui-non' && !rempli(v) ? 'Non' : texteValeur(ch, v)
@@ -427,12 +453,24 @@ export async function genererPdfBail(b: { champs: Champs; sigBailleur?: Signatur
 export async function verrouillerBail(bailId: string) {
   const b = await db.baux.get(bailId)
   if (!b) throw new Error('Bail introuvable')
-  const edl = await db.edls.get(b.edlEntreeId)
-  if (!edl?.pdf || !edl.hash) throw new Error("L'état des lieux d'entrée signé est introuvable : impossible de l'annexer.")
-  const snapshot = JSON.stringify({ champs: b.champs, sigBailleur: b.sigBailleur, sigLocataire: b.sigLocataire, sigLocataire2: b.sigLocataire2, edlEntreeHash: edl.hash })
+  // L'état des lieux d'entrée n'est inclus que s'il est déjà signé ; sinon il sera rattaché ensuite.
+  const edl = b.edlEntreeId ? await db.edls.get(b.edlEntreeId) : undefined
+  const inclus = edl?.statut === 'signe' && edl.pdf && edl.hash ? edl : undefined
+  const snapshot = JSON.stringify({ champs: b.champs, sigBailleur: b.sigBailleur, sigLocataire: b.sigLocataire, sigLocataire2: b.sigLocataire2, edlEntreeHash: inclus?.hash })
   const hash = await sha256Hex(new TextEncoder().encode(snapshot))
-  const pdf = await genererPdfBail(b, hash, edl.pdf)
-  await db.baux.update(bailId, { statut: 'signe', snapshot, hash, pdf })
+  const pdf = await genererPdfBail(b, hash, inclus?.pdf)
+  await db.baux.update(bailId, { statut: 'signe', snapshot, hash, pdf, edlInclus: !!inclus })
+}
+
+/** Dossier complet : PDF du bail signé suivi de l'état des lieux d'entrée signé. */
+export async function dossierComplet(bail: Bail): Promise<Blob | undefined> {
+  if (!bail.pdf) return undefined
+  const edl = bail.edlEntreeId ? await db.edls.get(bail.edlEntreeId) : undefined
+  if (bail.edlInclus || !edl?.pdf) return bail.pdf
+  const out = await PDFDocument.load(await bail.pdf.arrayBuffer())
+  const src = await PDFDocument.load(await edl.pdf.arrayBuffer())
+  for (const p of await out.copyPages(src, src.getPageIndices())) out.addPage(p)
+  return new Blob([(await out.save()) as BlobPart], { type: 'application/pdf' })
 }
 
 export function nomFichierBail(c: Champs) {

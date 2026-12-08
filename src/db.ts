@@ -130,7 +130,10 @@ export interface Remise {
 export interface Bail {
   id: string
   logementId: string
-  edlEntreeId: string
+  /** État des lieux d'entrée rattaché (fait en général après la signature du bail). */
+  edlEntreeId?: string
+  /** Vrai si l'état des lieux d'entrée était déjà signé et a été inclus dans le PDF du bail au verrouillage. */
+  edlInclus?: boolean
   champs: Record<string, string | number | boolean | string[] | undefined>
   sigBailleur?: Signature
   sigLocataire?: Signature

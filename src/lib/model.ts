@@ -309,6 +309,13 @@ export async function verrouiller(edlId: string, genererPdf: (doc: DocEdl, hash:
   const hash = await sha256Hex(new TextEncoder().encode(snapshot))
   const pdf = await genererPdf(doc, hash)
   await db.edls.update(edlId, { statut: 'signe', snapshot, hash, pdf })
+  // Une entrée signée se rattache au bail du logement qui l'attend (le plus récent sans entrée).
+  if (doc.edl.type === 'entree') {
+    const e = await db.edls.get(edlId)
+    const b = (await db.baux.where('logementId').equals(e!.logementId).toArray())
+      .filter((x) => !x.edlEntreeId).sort((x, y) => y.createdAt - x.createdAt)[0]
+    if (b) await db.baux.update(b.id, { edlEntreeId: edlId })
+  }
 }
 
 export async function majConstat(edlId: string, elementId: string, patch: Partial<Constat>) {

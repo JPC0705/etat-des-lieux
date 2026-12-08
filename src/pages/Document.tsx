@@ -34,10 +34,10 @@ export default function Document() {
         <section className="carte">
           <h2>Bail</h2>
           {bail
-            ? <p>{bail.statut === 'signe' ? 'Bail signé, avec cet état des lieux en annexe.' : 'Bail en cours de préparation.'}</p>
+            ? <p>{bail.statut === 'signe' ? 'Bail signé, avec cet état des lieux rattaché.' : 'Bail en cours de préparation, cet état des lieux y est rattaché.'}</p>
             : <p>Créez le bail meublé de ce locataire : il est prérempli avec ce logement et cet état des lieux, qui y sera annexé.</p>}
           <button className={bail ? 'secondaire' : ''} onClick={async () => {
-            try { nav(`/bail/${bail ? bail.id : (await creerBail(id)).id}`) } catch (e) { alert('Création du bail impossible : ' + (e as Error).message) }
+            try { nav(`/bail/${bail ? bail.id : (await creerBail(edl.logementId, id)).id}`) } catch (e) { alert('Création du bail impossible : ' + (e as Error).message) }
           }}>
             {bail ? 'Ouvrir le bail' : 'Créer le bail'}
           </button>

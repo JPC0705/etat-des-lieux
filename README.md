@@ -51,7 +51,7 @@ Les captures d'écran et les PDF du test sont écrits dans `tests/resultats/`.
 - Lot 3 : F23 à F26, F28, F29, F31, sauvegarde .zip
 - Lot 4 : F19 à F21, F30, F32
 
-Bail meublé : depuis un état des lieux d'entrée signé, bouton « Créer le bail » (contrat type du décret n° 2015-587, avec identifiant fiscal et dépenses d'énergie estimées), signatures « Lu et approuvé », PDF verrouillé avec l'état des lieux annexé.
+Bail meublé : bouton « Nouveau bail » sur chaque logement, avant même l'état des lieux (équipements repris de l'inventaire) ; l'état des lieux d'entrée signé s'y rattache automatiquement et est joint au PDF « bail + état des lieux » (contrat type du décret n° 2015-587, avec identifiant fiscal et dépenses d'énergie estimées), signatures « Lu et approuvé », bail verrouillé avec empreinte.
 
 Pas encore faits : F5 (duplication), F22 (grille de vétusté), F27 (avenant), code de verrouillage, suppression RGPD automatique.
 

@@ -4,7 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Bail } from '../db'
 import { Ecran, ZoneSignature } from '../components/ui'
 import {
-  SECTIONS, controlerBail, enLettres, equipementsDepuisEdl, genererPdfBail, nomFichierBail, rempli, verrouillerBail, visible,
+  ANNEXE_EDL, SECTIONS, controlerBail, dossierComplet, enLettres, texteEquipements, genererPdfBail, nomFichierBail, rempli, verrouillerBail, visible,
   type Champ, type Champs, type Valeur,
 } from '../lib/bail'
 import { partagerOuTelecharger, telecharger } from '../lib/pdf'
@@ -14,13 +14,20 @@ export default function BailPage() {
   const { id = '' } = useParams()
   const nav = useNavigate()
   const bail = useLiveQuery(() => db.baux.get(id), [id])
+  const edl = useLiveQuery(async () => (bail?.edlEntreeId ? db.edls.get(bail.edlEntreeId) : undefined), [bail?.edlEntreeId])
   const [c, setC] = useState<Champs | null>(null)
   const [occupe, setOccupe] = useState('')
   const [noms, setNoms] = useState<Record<string, string>>({})
   // Sections ouvertes au premier affichage seulement : une section ne se referme pas pendant la saisie.
   const ouvertes = useRef<Set<string> | null>(null)
 
-  useEffect(() => { if (bail && c === null) setC(bail.champs as Champs) }, [bail, c])
+  useEffect(() => {
+    if (!bail || c !== null) return
+    // Ancien libellé de l'annexe « état des lieux » ramené au libellé actuel
+    const champs = { ...bail.champs } as Champs
+    if (Array.isArray(champs.annexes)) champs.annexes = champs.annexes.map((a) => (a.startsWith('État des lieux d’entrée') ? ANNEXE_EDL : a))
+    setC(champs)
+  }, [bail, c])
   if (bail === undefined || (bail && !c)) return <Ecran titre="Bail" retour="/"><p>Chargement…</p></Ecran>
   if (!bail || !c) return <Ecran titre="Bail" retour="/"><p>Bail introuvable.</p></Ecran>
 
@@ -35,14 +42,21 @@ export default function BailPage() {
   if (bail.statut === 'signe' && bail.pdf) {
     return (
       <Ecran titre="Bail signé" sousTitre={String(c['logement.adresse'] ?? '')} retour="/"
-        actions={<button onClick={() => partagerOuTelecharger(bail.pdf!, nomFichierBail(c))}>Partager ou télécharger le PDF</button>}>
+        actions={<button onClick={async () => partagerOuTelecharger((await dossierComplet(bail))!, nomFichierBail(c))}>
+          {edl?.statut === 'signe' ? 'Bail + état des lieux (PDF)' : 'Partager ou télécharger le PDF'}
+        </button>}>
         <section className="carte">
           <p>Bailleur : {String(c['bailleur.nom'])}</p>
           <p>Locataire : {String(c['locataire.nom'])}{c['locataire2.nom'] ? ` et ${String(c['locataire2.nom'])}` : ''}</p>
           <p>Prise d’effet : {new Date(String(c.dateEffet)).toLocaleDateString('fr-FR')} · Loyer {String(c.loyer)} € hors charges</p>
-          <p className="info">Document verrouillé, état des lieux d’entrée annexé. Empreinte SHA-256 :</p>
+          <p className={edl?.statut === 'signe' ? 'info' : 'alerte'}>
+            {edl?.statut === 'signe'
+              ? `État des lieux d’entrée du ${new Date(edl.date).toLocaleDateString('fr-FR')} rattaché : il est joint à la fin du PDF.`
+              : 'État des lieux d’entrée pas encore signé : il sera rattaché automatiquement dès sa signature.'}
+          </p>
+          <p className="info">Bail verrouillé. Empreinte SHA-256 :</p>
           <code className="empreinte">{bail.hash}</code>
-          <button className="secondaire petit" onClick={() => window.open(URL.createObjectURL(bail.pdf!), '_blank')}>Ouvrir le PDF</button>
+          <button className="secondaire petit" onClick={() => window.open(URL.createObjectURL(bail.pdf!), '_blank')}>Ouvrir le bail seul</button>
         </section>
         <button className="danger" onClick={supprimer}>Supprimer ce bail</button>
       </Ecran>
@@ -80,8 +94,7 @@ export default function BailPage() {
   const apercu = async () => {
     setOccupe('Génération de l’aperçu…')
     try {
-      const edl = await db.edls.get(bail.edlEntreeId)
-      telecharger(await genererPdfBail({ ...bail, champs: c }, undefined, edl?.pdf), 'apercu-' + nomFichierBail(c))
+      telecharger(await genererPdfBail({ ...bail, champs: c }, undefined, edl?.statut === 'signe' ? edl.pdf : undefined), 'apercu-' + nomFichierBail(c))
     } finally { setOccupe('') }
   }
 
@@ -112,7 +125,12 @@ export default function BailPage() {
   return (
     <Ecran titre="Bail meublé" sousTitre={String(c['logement.adresse'] ?? '')} retour="/">
       {occupe && <div className="voile"><p>{occupe}</p></div>}
-      <p className="info">Prérempli depuis la fiche du logement et l’état des lieux d’entrée. Chaque saisie est enregistrée.</p>
+      <p className="info">Prérempli depuis la fiche et l’inventaire du logement. Chaque saisie est enregistrée.</p>
+      <p className="info">
+        {edl?.statut === 'signe'
+          ? `État des lieux d’entrée du ${new Date(edl.date).toLocaleDateString('fr-FR')} rattaché : il sera joint à la fin du PDF.`
+          : 'L’état des lieux d’entrée se fait en général après la signature du bail : il sera rattaché automatiquement dès qu’il sera signé.'}
+      </p>
       {SECTIONS.map((s) => {
         const champs = s.champs.filter((ch) => visible(ch, c))
         const aFaire = champs.filter((ch) => ch.obligatoire && !rempli(c[ch.k])).length
@@ -124,10 +142,9 @@ export default function BailPage() {
                 <ChampBail ch={ch} v={c[ch.k]} onChange={(v) => maj(ch.k, v)} c={c} />
                 {ch.k === 'logement.equipements' && (
                   <button className="lien" onClick={async () => {
-                    if (rempli(c[ch.k]) && !confirm('Remplacer la liste actuelle par celle tirée de l’état des lieux d’entrée ?')) return
-                    const liste = await equipementsDepuisEdl(bail.edlEntreeId)
-                    maj(ch.k, `Logement meublé conformément au décret n° 2015-981 (inventaire détaillé dans l’état des lieux annexé).\n\n${liste}`)
-                  }}>Reprendre depuis l’état des lieux d’entrée</button>
+                    if (rempli(c[ch.k]) && !confirm('Remplacer la liste actuelle par celle de l’inventaire du logement ?')) return
+                    maj(ch.k, await texteEquipements(bail.logementId))
+                  }}>Reprendre depuis l’inventaire du logement</button>
                 )}
               </div>
             ))}
