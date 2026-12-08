@@ -4,7 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Bail } from '../db'
 import { Ecran, ZoneSignature } from '../components/ui'
 import {
-  SECTIONS, controlerBail, enLettres, genererPdfBail, nomFichierBail, rempli, verrouillerBail, visible,
+  SECTIONS, controlerBail, enLettres, equipementsDepuisEdl, genererPdfBail, nomFichierBail, rempli, verrouillerBail, visible,
   type Champ, type Champs, type Valeur,
 } from '../lib/bail'
 import { partagerOuTelecharger, telecharger } from '../lib/pdf'
@@ -119,7 +119,18 @@ export default function BailPage() {
         return (
           <details key={s.id} className="carte section-bail" open={ouvertes.current!.has(s.id)}>
             <summary>{s.titre}{aFaire > 0 && <span className="badge alerte-badge">{aFaire} à remplir</span>}</summary>
-            {champs.map((ch) => <ChampBail key={ch.k} ch={ch} v={c[ch.k]} onChange={(v) => maj(ch.k, v)} c={c} />)}
+            {champs.map((ch) => (
+              <div key={ch.k}>
+                <ChampBail ch={ch} v={c[ch.k]} onChange={(v) => maj(ch.k, v)} c={c} />
+                {ch.k === 'logement.equipements' && (
+                  <button className="lien" onClick={async () => {
+                    if (rempli(c[ch.k]) && !confirm('Remplacer la liste actuelle par celle tirée de l’état des lieux d’entrée ?')) return
+                    const liste = await equipementsDepuisEdl(bail.edlEntreeId)
+                    maj(ch.k, `Logement meublé conformément au décret n° 2015-981 (inventaire détaillé dans l’état des lieux annexé).\n\n${liste}`)
+                  }}>Reprendre depuis l’état des lieux d’entrée</button>
+                )}
+              </div>
+            ))}
             {s.texte && (!s.siTexte || s.siTexte(c)) && <p className="texte-legal">{s.texte}</p>}
           </details>
         )
@@ -178,7 +189,7 @@ function ChampBail({ ch, v, onChange, c }: { ch: Champ; v: Valeur; onChange: (v:
   return (
     <label className="champ">{label}
       {ch.type === 'textarea'
-        ? <textarea rows={3} value={val} onChange={(e) => onChange(conv(e.target.value))} />
+        ? <textarea rows={ch.k === 'logement.equipements' ? 10 : 3} value={val} onChange={(e) => onChange(conv(e.target.value))} />
         : <input type={ch.type === 'number' ? 'number' : ch.type === 'date' ? 'date' : ch.type === 'email' ? 'email' : 'text'}
             inputMode={ch.type === 'number' ? 'decimal' : undefined} value={val} onChange={(e) => onChange(conv(e.target.value))} />}
       {aide}

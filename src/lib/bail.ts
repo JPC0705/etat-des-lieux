@@ -3,6 +3,7 @@ import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf
 import { db, uid, type Bail, type Signature } from '../db'
 import { modeleDe } from '../templates'
 import { sha256Hex } from './hash'
+import { construireDocument } from './model'
 
 export type Valeur = string | number | boolean | string[] | undefined
 export type Champs = Record<string, Valeur>
@@ -45,7 +46,7 @@ export const SECTIONS: Section[] = [
     id: 'objet', titre: 'II. Objet du contrat', champs: [
       { k: 'logement.adresse', label: 'Adresse du logement', obligatoire: true },
       { k: 'logement.batiment', label: 'Bâtiment / escalier / étage / porte' },
-      { k: 'logement.identifiantFiscal', label: 'Identifiant fiscal du logement', obligatoire: true, aide: 'Sur impots.gouv.fr, espace particulier › Biens immobiliers.' },
+      { k: 'logement.identifiantFiscal', label: 'Identifiant fiscal du logement', aide: 'Sur impots.gouv.fr, espace particulier › Biens immobiliers.' },
       { k: 'logement.typeImmeuble', label: 'Type d’immeuble', type: 'choix', options: ['Immeuble collectif', 'Immeuble individuel'], obligatoire: true },
       { k: 'logement.regime', label: 'Régime juridique', type: 'choix', options: ['Mono-propriété', 'Copropriété'], obligatoire: true },
       { k: 'logement.periode', label: 'Période de construction', type: 'choix', options: ['Avant 1949', 'De 1949 à 1974', 'De 1975 à 1989', 'De 1989 à 2005', 'Depuis 2005'], obligatoire: true },
@@ -53,7 +54,7 @@ export const SECTIONS: Section[] = [
       { k: 'logement.pieces', label: 'Nombre de pièces principales', type: 'number', obligatoire: true },
       { k: 'logement.autresParties', label: 'Autres parties du logement', type: 'cases', options: ['Grenier', 'Comble aménagé ou non', 'Terrasse', 'Balcon', 'Loggia', 'Jardin'] },
       { k: 'logement.autresPartiesAutre', label: 'Autres parties (autre)' },
-      { k: 'logement.equipements', label: 'Éléments d’équipement du logement (cuisine équipée, installations sanitaires…)', type: 'textarea' },
+      { k: 'logement.equipements', label: 'Éléments d’équipement du logement', type: 'textarea', aide: 'Construit pièce par pièce à partir de l’état des lieux d’entrée (éléments présents).' },
       { k: 'logement.chauffage', label: 'Production de chauffage', type: 'choix', options: ['Individuel', 'Collectif'], obligatoire: true },
       { k: 'logement.chauffageRepartition', label: 'Modalités de répartition de la consommation de chauffage', si: egal('logement.chauffage', 'Collectif') },
       { k: 'logement.eauChaude', label: 'Production d’eau chaude sanitaire', type: 'choix', options: ['Individuel', 'Collectif'], obligatoire: true },
@@ -176,6 +177,27 @@ export function controlerBail(c: Champs): string[] {
 
 // ---------- Préremplissage depuis le logement et l'état des lieux d'entrée ----------
 
+/** Éléments de structure, décrits dans l'état des lieux mais qui ne sont pas des équipements. */
+const STRUCTURE = /^(sol|murs?|plafond|portes?|porte palière.*|prises? .*|prises électriques|interrupteurs?|éclairage|fenêtres?|plinthes|crédence)$/i
+
+/** Liste des équipements présents, pièce par pièce, d'après l'état des lieux d'entrée. */
+export async function equipementsDepuisEdl(edlId: string): Promise<string> {
+  const doc = await construireDocument(edlId)
+  if (!doc) return ''
+  const lignes: string[] = []
+  for (const p of doc.pieces) {
+    const els = p.elements
+      .filter((e) => e.present !== false && !STRUCTURE.test(e.nom.trim()))
+      .map((e) => {
+        const q = e.quantite ?? e.quantiteAttendue
+        return q > 1 ? `${e.nom} (${q})` : e.nom
+      })
+    if (els.length) lignes.push(`${p.nom} : ${els.join(', ')}`)
+  }
+  return lignes.join('\n')
+}
+
+
 export async function creerBail(edlEntreeId: string): Promise<Bail> {
   const edl = await db.edls.get(edlEntreeId)
   if (!edl) throw new Error('État des lieux introuvable')
@@ -199,10 +221,12 @@ export async function creerBail(edlEntreeId: string): Promise<Bail> {
     'logement.surface': l.surface ? Number(l.surface) : undefined,
     'logement.pieces': principales || undefined,
     'logement.equipements': [
-      pieces.some((p) => modeleDe(p.nom) === 'Cuisine') && 'Cuisine équipée',
-      eau.length && `Installations sanitaires : ${eau.join(', ')}`,
-      'Mobilier conforme au décret n° 2015-981 (voir inventaire annexé)',
-    ].filter(Boolean).join('\n'),
+      pieces.some((p) => modeleDe(p.nom) === 'Cuisine') && 'Cuisine équipée.',
+      eau.length && `Installations sanitaires : ${eau.join(', ')}.`,
+      'Logement meublé conformément au décret n° 2015-981 (inventaire détaillé dans l’état des lieux annexé).',
+      '',
+      await equipementsDepuisEdl(edlEntreeId),
+    ].filter((x) => x !== false && x !== 0).join('\n'),
     destination: 'Usage d’habitation',
     accessoires: ['Cave', 'Parking', 'Garage'].filter((a) => annexes.includes(a.toLowerCase())),
     accessoiresDetail: l.annexes || undefined,
