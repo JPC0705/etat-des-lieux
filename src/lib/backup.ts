@@ -1,5 +1,5 @@
 import JSZip from 'jszip'
-import { db, TABLES_DONNEES } from '../db'
+import { db, TABLES_DONNEES, TABLES_PDF } from '../db'
 
 /** Export complet (données + photos + PDF) dans un .zip : seul moyen de passer d'un appareil à l'autre en V0. */
 export async function exporterSauvegarde(): Promise<Blob> {
@@ -7,10 +7,12 @@ export async function exporterSauvegarde(): Promise<Blob> {
   const data: Record<string, unknown[]> = {}
   for (const t of TABLES_DONNEES) data[t] = await db.table(t).toArray()
   // Les PDF sont des Blob : on les sort en fichiers
-  data.edls = (data.edls as { id: string; pdf?: Blob }[]).map(({ pdf, ...e }) => {
-    if (pdf) zip.file(`pdf/${e.id}.pdf`, pdf)
-    return e
-  })
+  for (const t of TABLES_PDF) {
+    data[t] = (data[t] as { id: string; pdf?: Blob }[]).map(({ pdf, ...e }) => {
+      if (pdf) zip.file(`pdf/${e.id}.pdf`, pdf)
+      return e
+    })
+  }
   zip.file('donnees.json', JSON.stringify({ app: 'etat-des-lieux', version: 1, exporteLe: new Date().toISOString(), data }))
   for (const p of await db.photos.toArray()) zip.file(`photos/${p.id}.jpg`, p.blob, { date: new Date(p.createdAt) })
   return zip.generateAsync({ type: 'blob' })
@@ -23,9 +25,11 @@ export async function importerSauvegarde(file: File): Promise<{ logements: numbe
   if (!json) throw new Error("Ce fichier n'est pas une sauvegarde de l'application.")
   const { app, data } = JSON.parse(json) as { app: string; data: Record<string, Record<string, unknown>[]> }
   if (app !== 'etat-des-lieux') throw new Error("Ce fichier n'est pas une sauvegarde de l'application.")
-  for (const e of data.edls ?? []) {
-    const f = zip.file(`pdf/${e.id}.pdf`)
-    if (f) e.pdf = new Blob([await f.async('uint8array') as BlobPart], { type: 'application/pdf' })
+  for (const t of TABLES_PDF) {
+    for (const e of data[t] ?? []) {
+      const f = zip.file(`pdf/${e.id}.pdf`)
+      if (f) e.pdf = new Blob([await f.async('uint8array') as BlobPart], { type: 'application/pdf' })
+    }
   }
   const photos: { id: string; blob: Blob; createdAt: number }[] = []
   for (const f of Object.values(zip.files)) {

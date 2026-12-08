@@ -7,6 +7,7 @@ import { formatDate } from '../lib/pdf'
 export default function Accueil() {
   const logements = useLiveQuery(() => db.logements.orderBy('createdAt').toArray(), [])
   const edls = useLiveQuery(() => db.edls.toArray(), [])
+  const baux = useLiveQuery(() => db.baux.toArray(), [])
   return (
     <Ecran titre="État des lieux" sousTitre="Mes logements"
       actions={<>
@@ -39,6 +40,12 @@ export default function Accueil() {
               <Link key={e.id} to={`/edl/${e.id}/document`} className="ligne-lien">
                 <span>{e.type === 'entree' ? 'Entrée' : 'Sortie'} signée{e.locataire.nom ? ` · ${e.locataire.nom}` : ''}</span>
                 <small>{formatDate(e.date)}</small>
+              </Link>
+            ))}
+            {(baux ?? []).filter((b) => b.logementId === l.id).map((b) => (
+              <Link key={b.id} to={`/bail/${b.id}`} className={`ligne-lien ${b.statut === 'brouillon' ? 'en-cours' : ''}`}>
+                <span>Bail {b.statut === 'signe' ? 'signé' : 'en cours'}{b.champs['locataire.nom'] ? ` · ${String(b.champs['locataire.nom'])}` : ''}</span>
+                <small>{b.champs.dateEffet ? new Date(String(b.champs.dateEffet)).toLocaleDateString('fr-FR') : ''}</small>
               </Link>
             ))}
             <div className="ligne">

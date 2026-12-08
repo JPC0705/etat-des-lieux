@@ -55,8 +55,9 @@ export async function creerLogement(l: Logement) {
 
 export async function supprimerLogement(id: string) {
   const edls = await db.edls.where('logementId').equals(id).toArray()
-  await db.transaction('rw', [db.logements, db.pieces, db.elements, db.compteurs, db.cles, db.edls, db.constats, db.releves, db.remises, db.photos], async () => {
+  await db.transaction('rw', [db.logements, db.pieces, db.elements, db.compteurs, db.cles, db.edls, db.constats, db.releves, db.remises, db.photos, db.baux], async () => {
     for (const e of edls) await supprimerEdlInterne(e.id)
+    await db.baux.where('logementId').equals(id).delete()
     await db.pieces.where('logementId').equals(id).delete()
     await db.elements.where('logementId').equals(id).delete()
     await db.compteurs.where('logementId').equals(id).delete()

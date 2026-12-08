@@ -10,6 +10,7 @@ import Ecarts from './pages/Ecarts'
 import Signatures from './pages/Signatures'
 import Document from './pages/Document'
 import Sauvegarde from './pages/Sauvegarde'
+import BailPage from './pages/BailPage'
 
 // HashRouter : les adresses (#/edl/…) marchent sur n'importe quel hébergement statique et hors ligne.
 export default function App() {
@@ -29,6 +30,7 @@ export default function App() {
         <Route path="/edl/:id/ecarts" element={<Ecarts />} />
         <Route path="/edl/:id/signatures" element={<Signatures />} />
         <Route path="/edl/:id/document" element={<Document />} />
+        <Route path="/bail/:id" element={<BailPage />} />
         <Route path="/sauvegarde" element={<Sauvegarde />} />
         <Route path="*" element={<Accueil />} />
       </Routes>

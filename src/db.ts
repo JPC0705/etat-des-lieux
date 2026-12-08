@@ -126,6 +126,22 @@ export interface Remise {
   nombre: number | null
 }
 
+/** Bail meublé lié à un état des lieux d'entrée signé. Les champs du formulaire sont dans `champs`. */
+export interface Bail {
+  id: string
+  logementId: string
+  edlEntreeId: string
+  champs: Record<string, string | number | boolean | string[] | undefined>
+  sigBailleur?: Signature
+  sigLocataire?: Signature
+  sigLocataire2?: Signature
+  statut: 'brouillon' | 'signe'
+  snapshot?: string
+  hash?: string
+  pdf?: Blob
+  createdAt: number
+}
+
 export interface Photo {
   id: string
   blob: Blob
@@ -145,6 +161,7 @@ export const db = new Dexie('etat-des-lieux') as Dexie & {
   releves: EntityTable<Releve, 'id'>
   remises: EntityTable<Remise, 'id'>
   photos: EntityTable<Photo, 'id'>
+  baux: EntityTable<Bail, 'id'>
 }
 
 db.version(1).stores({
@@ -159,10 +176,13 @@ db.version(1).stores({
   remises: 'id, edlId',
   photos: 'id',
 })
+db.version(2).stores({ baux: 'id, logementId, edlEntreeId' })
 
 export const TABLES_DONNEES = [
-  'logements', 'pieces', 'elements', 'compteurs', 'cles', 'edls', 'constats', 'releves', 'remises',
+  'logements', 'pieces', 'elements', 'compteurs', 'cles', 'edls', 'constats', 'releves', 'remises', 'baux',
 ] as const
+/** Tables dont les lignes portent un PDF (Blob) à sortir en fichier dans la sauvegarde. */
+export const TABLES_PDF = ['edls', 'baux'] as const
 
 export const uid = () => crypto.randomUUID()
 

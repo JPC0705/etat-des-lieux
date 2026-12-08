@@ -1,4 +1,4 @@
-import { useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db'
 import { Ecran } from '../components/ui'
@@ -7,11 +7,14 @@ import { formatDate, nomFichierPdf, partagerOuTelecharger } from '../lib/pdf'
 import type { DocEdl } from '../lib/model'
 import { exporterSauvegarde } from '../lib/backup'
 import { telecharger } from '../lib/pdf'
+import { creerBail } from '../lib/bail'
 
 /** PDF officiel d'un état des lieux signé : partage et téléchargement (F31, F32). */
 export default function Document() {
   const { id = '' } = useParams()
+  const nav = useNavigate()
   const edl = useLiveQuery(() => db.edls.get(id), [id])
+  const bail = useLiveQuery(() => db.baux.where('edlEntreeId').equals(id).first(), [id])
   if (!edl) return <Ecran titre="Document" retour="/"><p>Chargement…</p></Ecran>
   if (edl.statut !== 'signe' || !edl.pdf || !edl.snapshot) return <Ecran titre="Document" retour={`/edl/${id}`}><p>Cet état des lieux n'est pas encore signé.</p></Ecran>
   const doc = JSON.parse(edl.snapshot) as DocEdl
@@ -27,6 +30,17 @@ export default function Document() {
         <code className="empreinte">{edl.hash}</code>
         <button className="secondaire petit" onClick={() => window.open(URL.createObjectURL(edl.pdf!), '_blank')}>Ouvrir le PDF</button>
       </section>
+      {edl.type === 'entree' && (
+        <section className="carte">
+          <h2>Bail</h2>
+          {bail
+            ? <p>{bail.statut === 'signe' ? 'Bail signé, avec cet état des lieux en annexe.' : 'Bail en cours de préparation.'}</p>
+            : <p>Créez le bail meublé de ce locataire : il est prérempli avec ce logement et cet état des lieux, qui y sera annexé.</p>}
+          <button className={bail ? 'secondaire' : ''} onClick={async () => nav(`/bail/${bail ? bail.id : (await creerBail(id)).id}`)}>
+            {bail ? 'Ouvrir le bail' : 'Créer le bail'}
+          </button>
+        </section>
+      )}
       <section className="carte">
         <h2>Pensez à sauvegarder</h2>
         <p>Les données ne sont que sur cet appareil. Exportez une sauvegarde pour la garder sur votre ordinateur.</p>
