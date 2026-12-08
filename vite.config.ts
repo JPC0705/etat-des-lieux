@@ -2,11 +2,17 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import basicSsl from '@vitejs/plugin-basic-ssl'
+import { readFileSync } from 'node:fs'
+
+const version = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version as string
+const construit = new Date().toLocaleString('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'short', timeStyle: 'short' })
 
 // HTTPS=1 npm run dev : HTTPS local (certificat auto-signé), nécessaire pour tester sur le téléphone
 // car l'empreinte SHA-256 et les identifiants utilisent des API réservées aux pages sécurisées.
 export default defineConfig({
   base: './',
+  // Version affichée dans l'application (accueil et sauvegarde)
+  define: { __APP_VERSION__: JSON.stringify(`${version} · ${construit}`) },
   server: { host: true }, // accessible depuis le téléphone sur le même Wi-Fi
   plugins: [
     react(),

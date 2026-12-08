@@ -134,3 +134,4 @@ details summary { cursor: pointer; min-height: 36px; display: flex; align-items:
 .aide { color: var(--doux); font-size: .8rem; }
 fieldset.cases { border: none; padding: 0; margin: 0; }
 fieldset.cases legend { margin-bottom: .2rem; }
+.version { text-align: center; color: var(--doux); font-size: .78rem; margin-top: auto; padding-top: 1rem; }

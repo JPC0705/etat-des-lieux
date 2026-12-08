@@ -60,6 +60,7 @@ export default function Accueil() {
           </section>
         )
       })}
+      <p className="version">Version {__APP_VERSION__}</p>
     </Ecran>
   )
 }

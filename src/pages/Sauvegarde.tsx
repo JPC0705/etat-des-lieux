@@ -57,6 +57,7 @@ export default function Sauvegarde() {
           <input type="file" accept=".zip,application/zip" hidden onChange={(e) => { importer(e.target.files?.[0]); e.target.value = '' }} />
         </label>
       </section>
+      <p className="version">Version {__APP_VERSION__}</p>
     </Ecran>
   )
 }
