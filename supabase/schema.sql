@@ -15,6 +15,13 @@ create index if not exists donnees_owner_tbl on public.donnees (owner, tbl);
 
 alter table public.donnees enable row level security;
 
+-- Droits d'accès : les nouveaux projets Supabase n'accordent plus rien par défaut
+-- aux tables créées en SQL (sinon « permission denied for table donnees »).
+-- Seul un compte connecté y accède ; les règles ci-dessous limitent chacun à ses lignes.
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on table public.donnees to authenticated;
+revoke all on table public.donnees from anon;
+
 drop policy if exists "lecture de ses données" on public.donnees;
 drop policy if exists "ajout de ses données" on public.donnees;
 drop policy if exists "modification de ses données" on public.donnees;
