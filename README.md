@@ -1,31 +1,43 @@
 # État des lieux
 
-Application web installable (PWA) pour réaliser les états des lieux d'entrée et de sortie d'un logement **meublé**, entièrement hors ligne : inventaire par pièce, photos, compteurs, clés, comparaison entrée/sortie, signatures au doigt, PDF officiel avec empreinte SHA-256, sauvegarde .zip pour passer du téléphone à l'ordinateur.
+Application web (installable sur le téléphone) pour réaliser les états des lieux d'entrée et de sortie d'un logement **meublé**, avec les données en ligne dans Supabase : inventaire par pièce, photos, compteurs, clés, comparaison entrée/sortie, signatures au doigt, PDF officiel avec empreinte SHA-256, mêmes données sur le téléphone et l'ordinateur.
 
-Aucune donnée ne quitte l'appareil : tout est stocké dans le navigateur (IndexedDB).
 
-## Démarrer sur le Mac
+## Données : Supabase
+
+Depuis la version 0.6.0, l'application est en ligne : les données sont dans une base Supabase (table `donnees`), les photos et les PDF signés dans le stockage Supabase (seau privé `fichiers`). Chaque compte ne voit que ses propres données (règles RLS). Il n'y a plus de mode hors connexion.
+
+### 1. Créer le projet Supabase (une fois)
+
+1. Sur [supabase.com](https://supabase.com), créez un projet (région Europe, par exemple Paris ou Francfort).
+2. **SQL Editor › New query** : collez le contenu de `supabase/schema.sql`, puis **Run**.
+3. **Project Settings › API** : notez la **Project URL** et la clé **anon public**.
+4. Recommandé : **Authentication › Sign In / Providers › Email**, désactivez « Confirm email » le temps de créer votre compte, puis désactivez « Allow new users to sign up » une fois votre compte créé, pour que personne d'autre ne puisse s'inscrire.
+
+### 2. Lancer sur le Mac
 
 ```bash
+cp .env.example .env.local   # puis remplir l'URL et la clé anon
 npm install
-npm run dev          # http://localhost:5173
+npm run dev                  # http://localhost:5173
 ```
 
-## Tester sur le téléphone Android (même Wi-Fi)
+Au premier lancement, touchez « Première fois : créer mon compte ». Pour récupérer les données de l'ancienne version hors ligne : écran **Compte et sauvegarde › Copier dans mon compte** (sur chaque navigateur qui en contient), ou **Importer** une sauvegarde .zip exportée du téléphone.
 
-```bash
-npm run dev:tel      # HTTPS local, certificat auto-signé
-```
+### 3. Mettre en ligne (Netlify)
 
-Ouvrir dans Chrome l'adresse `https://192.168.x.x:5173` affichée dans le terminal, puis « Paramètres avancés › Continuer vers le site ». Le HTTPS est obligatoire : l'empreinte SHA-256 et les identifiants utilisent des API réservées aux pages sécurisées.
+1. Poussez le code sur GitHub (dépôt `etat-des-lieux`).
+2. Sur [netlify.com](https://app.netlify.com) : **Add new site › Import an existing project › GitHub**, choisissez le dépôt. Les réglages de build sont lus dans `netlify.toml`.
+3. **Site configuration › Environment variables** : ajoutez `VITE_SUPABASE_URL` et `VITE_SUPABASE_ANON_KEY`, puis relancez le déploiement.
+4. Ouvrez l'adresse `https://….netlify.app` sur le téléphone Android : Chrome propose « Installer l'application ».
 
-Pour **installer** l'application sur l'écran d'accueil et l'utiliser hors connexion, il faut la publier sur un hébergement HTTPS (Netlify, Cloudflare Pages ou GitHub Pages) : `npm run build` produit le dossier `dist/` à publier. Seul le code est publié, jamais les données.
+La clé anon est faite pour être publique : la sécurité repose sur les règles RLS du schéma.
 
 ## Vérifier
 
 ```bash
 npx tsc -b                # typage
-npm run test:parcours     # parcours complet dans Google Chrome : entrée, sortie, écarts, PDF, sauvegarde
+npm run test:parcours     # parcours complet dans Google Chrome, avec un faux Supabase en mémoire : compte, bail, entrée, sortie, PDF, second appareil
 ```
 
 Les captures d'écran et les PDF du test sont écrits dans `tests/resultats/`.
@@ -34,7 +46,10 @@ Les captures d'écran et les PDF du test sont écrits dans `tests/resultats/`.
 
 | Fichier | Rôle |
 |---|---|
-| `src/db.ts` | Modèle de données et base locale (Dexie) |
+| `src/db.ts` | Modèle de données et tables |
+| `src/lib/store.ts` | Accès à Supabase : chargement des données du compte, envoi des modifications, fichiers, temps réel |
+| `src/lib/live.ts` | `useLiveQuery` : rafraîchit les écrans à chaque modification |
+| `supabase/schema.sql` | Table, règles d'accès et stockage à créer dans Supabase |
 | `src/templates.ts` | Modèles de pièces, 11 éléments obligatoires du meublé, compteurs et clés par défaut |
 | `src/lib/model.ts` | Création, document complet, écarts entrée/sortie, contrôle des mentions, verrouillage |
 | `src/lib/pdf.ts` | PDF officiel (pdf-lib), partage et téléchargement |

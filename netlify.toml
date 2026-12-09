@@ -1,0 +1,9 @@
+# Mise en ligne sur Netlify : build de l'application statique.
+# Les variables VITE_SUPABASE_URL et VITE_SUPABASE_ANON_KEY se règlent dans Netlify
+# (Site configuration › Environment variables).
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"

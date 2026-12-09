@@ -4,6 +4,7 @@ import { db, uid, type Bail, type Signature } from '../db'
 import { modeleDe } from '../templates'
 import { sha256Hex } from './hash'
 import { construireDocument } from './model'
+import { lirePdf } from './store'
 
 export type Valeur = string | number | boolean | string[] | undefined
 export type Champs = Record<string, Valeur>
@@ -455,20 +456,23 @@ export async function verrouillerBail(bailId: string) {
   if (!b) throw new Error('Bail introuvable')
   // L'état des lieux d'entrée n'est inclus que s'il est déjà signé ; sinon il sera rattaché ensuite.
   const edl = b.edlEntreeId ? await db.edls.get(b.edlEntreeId) : undefined
-  const inclus = edl?.statut === 'signe' && edl.pdf && edl.hash ? edl : undefined
+  const edlPdf = edl?.statut === 'signe' && edl.hash ? await lirePdf('edls', edl.id) : undefined
+  const inclus = edlPdf ? edl : undefined
   const snapshot = JSON.stringify({ champs: b.champs, sigBailleur: b.sigBailleur, sigLocataire: b.sigLocataire, sigLocataire2: b.sigLocataire2, edlEntreeHash: inclus?.hash })
   const hash = await sha256Hex(new TextEncoder().encode(snapshot))
-  const pdf = await genererPdfBail(b, hash, inclus?.pdf)
+  const pdf = await genererPdfBail(b, hash, edlPdf)
   await db.baux.update(bailId, { statut: 'signe', snapshot, hash, pdf, edlInclus: !!inclus })
 }
 
 /** Dossier complet : PDF du bail signé suivi de l'état des lieux d'entrée signé. */
 export async function dossierComplet(bail: Bail): Promise<Blob | undefined> {
-  if (!bail.pdf) return undefined
+  const bailPdf = await lirePdf('baux', bail.id)
+  if (!bailPdf) return undefined
   const edl = bail.edlEntreeId ? await db.edls.get(bail.edlEntreeId) : undefined
-  if (bail.edlInclus || !edl?.pdf) return bail.pdf
-  const out = await PDFDocument.load(await bail.pdf.arrayBuffer())
-  const src = await PDFDocument.load(await edl.pdf.arrayBuffer())
+  const edlPdf = edl?.statut === 'signe' && !bail.edlInclus ? await lirePdf('edls', edl.id) : undefined
+  if (!edlPdf) return bailPdf
+  const out = await PDFDocument.load(await bailPdf.arrayBuffer())
+  const src = await PDFDocument.load(await edlPdf.arrayBuffer())
   for (const p of await out.copyPages(src, src.getPageIndices())) out.addPage(p)
   return new Blob([(await out.save()) as BlobPart], { type: 'application/pdf' })
 }

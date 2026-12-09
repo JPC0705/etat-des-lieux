@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { useLiveQuery } from 'dexie-react-hooks'
+import { useLiveQuery } from '../lib/live'
 import { db, type Bail } from '../db'
 import { Ecran, ZoneSignature } from '../components/ui'
 import {
@@ -8,6 +8,7 @@ import {
   type Champ, type Champs, type Valeur,
 } from '../lib/bail'
 import { partagerOuTelecharger, telecharger } from '../lib/pdf'
+import { lirePdf } from '../lib/store'
 
 /** Bail meublé : fiche préremplie, contrôle, signatures, PDF avec l'état des lieux d'entrée en annexe. */
 export default function BailPage() {
@@ -39,10 +40,10 @@ export default function BailPage() {
     nav('/', { replace: true })
   }
 
-  if (bail.statut === 'signe' && bail.pdf) {
+  if (bail.statut === 'signe') {
     return (
       <Ecran titre="Bail signé" sousTitre={String(c['logement.adresse'] ?? '')} retour="/"
-        actions={<button onClick={async () => partagerOuTelecharger((await dossierComplet(bail))!, nomFichierBail(c))}>
+        actions={<button onClick={async () => { const pdf = await dossierComplet(bail); if (pdf) partagerOuTelecharger(pdf, nomFichierBail(c)); else alert('PDF introuvable dans le stockage.') }}>
           {edl?.statut === 'signe' ? 'Bail + état des lieux (PDF)' : 'Partager ou télécharger le PDF'}
         </button>}>
         <section className="carte">
@@ -56,7 +57,7 @@ export default function BailPage() {
           </p>
           <p className="info">Bail verrouillé. Empreinte SHA-256 :</p>
           <code className="empreinte">{bail.hash}</code>
-          <button className="secondaire petit" onClick={() => window.open(URL.createObjectURL(bail.pdf!), '_blank')}>Ouvrir le bail seul</button>
+          <button className="secondaire petit" onClick={async () => { const w = window.open('', '_blank'); const pdf = await lirePdf('baux', id); if (pdf && w) w.location.href = URL.createObjectURL(pdf) }}>Ouvrir le bail seul</button>
         </section>
         <button className="danger" onClick={supprimer}>Supprimer ce bail</button>
       </Ecran>
@@ -94,7 +95,7 @@ export default function BailPage() {
   const apercu = async () => {
     setOccupe('Génération de l’aperçu…')
     try {
-      telecharger(await genererPdfBail({ ...bail, champs: c }, undefined, edl?.statut === 'signe' ? edl.pdf : undefined), 'apercu-' + nomFichierBail(c))
+      telecharger(await genererPdfBail({ ...bail, champs: c }, undefined, edl?.statut === 'signe' ? await lirePdf('edls', edl.id) : undefined), 'apercu-' + nomFichierBail(c))
     } finally { setOccupe('') }
   }
 

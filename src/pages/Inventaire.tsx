@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { useLiveQuery } from 'dexie-react-hooks'
+import { useLiveQuery } from '../lib/live'
 import { db, uid, type Piece } from '../db'
 import { Ecran } from '../components/ui'
 import AjoutElement from '../components/AjoutElement'

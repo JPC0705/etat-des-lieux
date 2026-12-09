@@ -1,5 +1,5 @@
 import { Link, useParams } from 'react-router-dom'
-import { useLiveQuery } from 'dexie-react-hooks'
+import { useLiveQuery } from '../lib/live'
 import { db } from '../db'
 import { Ecran } from '../components/ui'
 import SupprimerEdl from '../components/SupprimerEdl'

@@ -1,21 +1,31 @@
-// Parcours complet : logement, entrée signée, sortie avec écarts, sauvegarde.
-// Lance : npm run test:parcours (utilise le Google Chrome installé).
+// Parcours complet : compte, logement, bail, entrée signée, sortie avec écarts, sauvegarde, second appareil.
+// Lance : npm run test:parcours (utilise le Google Chrome installé et un faux Supabase en mémoire).
 import { chromium } from 'playwright-core'
-import { preview } from 'vite'
+import { build, preview } from 'vite'
 import { mkdirSync } from 'node:fs'
+import { demarrerFauxSupabase } from './faux-supabase.mjs'
 const OUT = 'tests/resultats'
 mkdirSync(OUT, { recursive: true })
-const serveur = await preview({ preview: { port: 4174 } })
+const sb = await demarrerFauxSupabase()
+process.env.VITE_SUPABASE_URL = sb.url
+process.env.VITE_SUPABASE_ANON_KEY = 'cle-de-test'
+await build({ logLevel: 'warn', build: { outDir: `${OUT}/app`, emptyOutDir: true } })
+const serveur = await preview({ preview: { port: 4174 }, build: { outDir: `${OUT}/app` } })
 const B = 'http://localhost:4174/'
 const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: 'chrome' })
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, acceptDownloads: true })
 const page = await ctx.newPage()
 page.on('pageerror', (e) => console.log('PAGEERROR', e.message))
-page.on('console', (m) => { if (m.type() === 'error') console.log('CONSOLE', m.text()) })
+page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('WebSocket')) console.log('CONSOLE', m.text()) }) // le faux Supabase n'a pas de temps réel
 page.on('dialog', (d) => { console.log('DIALOG', d.message()); d.type() === 'prompt' ? d.accept('SUPPRIMER') : d.accept() })
 const shot = (n) => page.screenshot({ path: `${OUT}/${n}.png`, fullPage: false })
 
+// Création du compte
 await page.goto(B)
+await page.getByLabel('E-mail').fill('proprio@example.com')
+await page.getByLabel('Mot de passe').fill('motdepasse')
+await shot('00-connexion')
+await page.getByRole('button', { name: 'Première fois : créer mon compte' }).click()
 await page.getByRole('link', { name: 'Nouveau logement' }).click()
 await page.getByLabel('Nom court (pour vous)').fill('Studio test')
 await page.getByLabel('Adresse *').fill('12 rue des Lilas, 75011 Paris')
@@ -179,6 +189,26 @@ await page.waitForSelector('text=Mes logements')
 const restants = await page.locator('.ligne-lien').allTextContents()
 console.log('après suppression :', restants)
 if (restants.length !== 2 || !restants[0].startsWith('Entrée signée')) throw new Error('Suppression incorrecte')
+
+// Après rechargement, la session et les données sont toujours là
+await page.reload()
+await page.waitForSelector('text=Mes logements')
+// Un second appareil connecté au même compte voit les mêmes données
+await page.waitForTimeout(1000)
+const autre = await (await browser.newContext()).newPage()
+await autre.goto(B)
+await autre.getByLabel('E-mail').fill('proprio@example.com')
+await autre.getByLabel('Mot de passe').fill('motdepasse')
+await autre.getByRole('button', { name: 'Se connecter' }).click()
+await autre.waitForSelector('text=Mes logements')
+const vus = await autre.locator('.ligne-lien').allTextContents()
+console.log('second appareil :', vus)
+if (vus.length !== 2) throw new Error('Le second appareil ne voit pas les données')
+await autre.getByRole('link', { name: /Entrée signée/ }).click()
+const [dl2] = await Promise.all([autre.waitForEvent('download'), autre.getByRole('button', { name: /Partager ou télécharger/ }).click()])
+await dl2.saveAs(`${OUT}/entree-second-appareil.pdf`)
+console.log('faux Supabase :', sb.stats())
 await browser.close()
 await serveur.close()
+await sb.fermer()
 console.log('Parcours OK. Captures et PDF dans', OUT)

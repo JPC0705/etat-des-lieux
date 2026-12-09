@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { useLiveQuery } from 'dexie-react-hooks'
+import { useLiveQuery } from '../lib/live'
 import { db, type Edl, type Personne, type TypeEdl } from '../db'
 import { Champ, Choix, Ecran } from '../components/ui'
 import { creerEdl, derniereEntreeSignee } from '../lib/model'

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { useLiveQuery } from 'dexie-react-hooks'
+import { useLiveQuery } from '../lib/live'
 import { db, etatLabel, type Edl } from '../db'
 import { Ecran, TexteAuto, ZoneSignature } from '../components/ui'
 import { construireDocument, controlerMentions, verrouiller } from '../lib/model'

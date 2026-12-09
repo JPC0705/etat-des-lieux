@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useLiveQuery } from 'dexie-react-hooks'
+import { useLiveQuery } from '../lib/live'
 import SignaturePad from 'signature_pad'
 import { db } from '../db'
 import { enregistrerPhoto } from '../lib/photo'
+import { abonnerEnvoi, type EtatEnvoi } from '../lib/store'
 
 export function Ecran({ titre, retour, children, actions, sousTitre }: {
   titre: string; sousTitre?: string; retour?: string; children: ReactNode; actions?: ReactNode
 }) {
   const nav = useNavigate()
+  const [envoi, setEnvoi] = useState<EtatEnvoi>('ok')
+  useEffect(() => abonnerEnvoi(setEnvoi), [])
   return (
     <div className="ecran">
       <header className="barre">
@@ -21,6 +24,9 @@ export function Ecran({ titre, retour, children, actions, sousTitre }: {
           <h1>{titre}</h1>
           {sousTitre && <p>{sousTitre}</p>}
         </div>
+        {envoi !== 'ok' && (
+          <span className={`envoi ${envoi}`} role="status">{envoi === 'envoi' ? 'Enregistrement…' : 'Non enregistré, nouvel essai…'}</span>
+        )}
       </header>
       <main className="contenu">{children}</main>
       {actions && <footer className="actions">{actions}</footer>}

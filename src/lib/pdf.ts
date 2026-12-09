@@ -16,7 +16,7 @@ export function formatDate(iso?: string) {
     ' à ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
 }
 
-/** Génère le PDF officiel (F28 à F30). Fonctionne hors ligne. */
+/** Génère le PDF officiel (F28 à F30). Généré dans le navigateur. */
 export async function genererPdf(doc: DocEdl, hash?: string): Promise<Blob> {
   const pdf = await PDFDocument.create()
   pdf.setTitle(`État des lieux ${doc.edl.type === 'entree' ? "d'entrée" : 'de sortie'} – ${doc.logement.adresse}`)

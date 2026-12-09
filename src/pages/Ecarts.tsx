@@ -1,5 +1,5 @@
 import { Link, useParams } from 'react-router-dom'
-import { useLiveQuery } from 'dexie-react-hooks'
+import { useLiveQuery } from '../lib/live'
 import { db, etatLabel } from '../db'
 import { Ecran, Photos } from '../components/ui'
 import { calculerEcarts, construireDocument, majConstat } from '../lib/model'

@@ -1,13 +1,12 @@
 import { useNavigate, useParams } from 'react-router-dom'
-import { useLiveQuery } from 'dexie-react-hooks'
+import { useLiveQuery } from '../lib/live'
 import { db } from '../db'
 import { Ecran } from '../components/ui'
 import SupprimerEdl from '../components/SupprimerEdl'
 import { formatDate, nomFichierPdf, partagerOuTelecharger } from '../lib/pdf'
 import type { DocEdl } from '../lib/model'
-import { exporterSauvegarde } from '../lib/backup'
-import { telecharger } from '../lib/pdf'
 import { creerBail } from '../lib/bail'
+import { lirePdf } from '../lib/store'
 
 /** PDF officiel d'un état des lieux signé : partage et téléchargement (F31, F32). */
 export default function Document() {
@@ -16,19 +15,19 @@ export default function Document() {
   const edl = useLiveQuery(() => db.edls.get(id), [id])
   const bail = useLiveQuery(() => db.baux.where('edlEntreeId').equals(id).first(), [id])
   if (!edl) return <Ecran titre="Document" retour="/"><p>Chargement…</p></Ecran>
-  if (edl.statut !== 'signe' || !edl.pdf || !edl.snapshot) return <Ecran titre="Document" retour={`/edl/${id}`}><p>Cet état des lieux n'est pas encore signé.</p></Ecran>
+  if (edl.statut !== 'signe' || !edl.snapshot) return <Ecran titre="Document" retour={`/edl/${id}`}><p>Cet état des lieux n'est pas encore signé.</p></Ecran>
   const doc = JSON.parse(edl.snapshot) as DocEdl
   const nom = nomFichierPdf(doc)
   return (
     <Ecran titre={`État des lieux ${edl.type === 'entree' ? "d'entrée" : 'de sortie'}`} sousTitre={`Signé · ${formatDate(edl.date)}`} retour="/"
-      actions={<button onClick={() => partagerOuTelecharger(edl.pdf!, nom)}>Partager ou télécharger le PDF</button>}>
+      actions={<button onClick={async () => { const pdf = await lirePdf('edls', id); if (pdf) partagerOuTelecharger(pdf, nom); else alert('PDF introuvable dans le stockage.') }}>Partager ou télécharger le PDF</button>}>
       <section className="carte">
         <h2>{doc.logement.adresse}</h2>
         <p>Bailleur : {doc.proprietaire.nom}</p>
         <p>Locataire : {doc.locataire.nom}</p>
         <p className="info">Document verrouillé. Empreinte SHA-256 :</p>
         <code className="empreinte">{edl.hash}</code>
-        <button className="secondaire petit" onClick={() => window.open(URL.createObjectURL(edl.pdf!), '_blank')}>Ouvrir le PDF</button>
+        <button className="secondaire petit" onClick={async () => { const w = window.open('', '_blank'); const pdf = await lirePdf('edls', id); if (pdf && w) w.location.href = URL.createObjectURL(pdf) }}>Ouvrir le PDF</button>
       </section>
       {edl.type === 'entree' && (
         <section className="carte">
@@ -43,13 +42,6 @@ export default function Document() {
           </button>
         </section>
       )}
-      <section className="carte">
-        <h2>Pensez à sauvegarder</h2>
-        <p>Les données ne sont que sur cet appareil. Exportez une sauvegarde pour la garder sur votre ordinateur.</p>
-        <button className="secondaire" onClick={async () => telecharger(await exporterSauvegarde(), `sauvegarde-etat-des-lieux-${new Date().toISOString().slice(0, 10)}.zip`)}>
-          Exporter une sauvegarde
-        </button>
-      </section>
       <SupprimerEdl edl={edl} />
     </Ecran>
   )

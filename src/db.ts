@@ -1,4 +1,4 @@
-import Dexie, { type EntityTable } from 'dexie'
+import { Table, TablePhotos, transaction } from './lib/store'
 
 // ---------- Types ----------
 
@@ -153,33 +153,22 @@ export interface Photo {
 
 // ---------- Base ----------
 
-export const db = new Dexie('etat-des-lieux') as Dexie & {
-  logements: EntityTable<Logement, 'id'>
-  pieces: EntityTable<Piece, 'id'>
-  elements: EntityTable<Element, 'id'>
-  compteurs: EntityTable<CompteurRef, 'id'>
-  cles: EntityTable<CleRef, 'id'>
-  edls: EntityTable<Edl, 'id'>
-  constats: EntityTable<Constat, 'id'>
-  releves: EntityTable<Releve, 'id'>
-  remises: EntityTable<Remise, 'id'>
-  photos: EntityTable<Photo, 'id'>
-  baux: EntityTable<Bail, 'id'>
+/** Données dans Supabase (voir lib/store.ts), avec la même interface qu'avant. */
+export const db = {
+  logements: new Table<Logement>('logements'),
+  pieces: new Table<Piece>('pieces'),
+  elements: new Table<Element>('elements'),
+  compteurs: new Table<CompteurRef>('compteurs'),
+  cles: new Table<CleRef>('cles'),
+  edls: new Table<Edl>('edls', true),
+  constats: new Table<Constat>('constats'),
+  releves: new Table<Releve>('releves'),
+  remises: new Table<Remise>('remises'),
+  baux: new Table<Bail>('baux', true),
+  photos: new TablePhotos(),
+  transaction,
+  table(nom: string) { return (db as unknown as Record<string, Table<{ id: string }>>)[nom] },
 }
-
-db.version(1).stores({
-  logements: 'id, createdAt',
-  pieces: 'id, logementId, ordre',
-  elements: 'id, logementId, pieceId, ordre',
-  compteurs: 'id, logementId',
-  cles: 'id, logementId',
-  edls: 'id, logementId, statut, createdAt',
-  constats: 'id, edlId, elementId',
-  releves: 'id, edlId',
-  remises: 'id, edlId',
-  photos: 'id',
-})
-db.version(2).stores({ baux: 'id, logementId, edlEntreeId' })
 
 export const TABLES_DONNEES = [
   'logements', 'pieces', 'elements', 'compteurs', 'cles', 'edls', 'constats', 'releves', 'remises', 'baux',
@@ -189,11 +178,3 @@ export const TABLES_PDF = ['edls', 'baux'] as const
 
 export const uid = () => crypto.randomUUID()
 
-/** Demande au navigateur de ne pas effacer les données automatiquement. */
-export async function demanderStockagePersistant(): Promise<boolean> {
-  if (navigator.storage?.persist) {
-    if (await navigator.storage.persisted()) return true
-    return navigator.storage.persist()
-  }
-  return false
-}

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { useLiveQuery } from 'dexie-react-hooks'
+import { useLiveQuery } from '../lib/live'
 import { db, ETATS, etatLabel, type Constat, type Etat } from '../db'
 import { Choix, Compteur, Ecran, Photos, TexteAuto } from '../components/ui'
 import AjoutElement from '../components/AjoutElement'

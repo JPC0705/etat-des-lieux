@@ -1,7 +1,7 @@
 {
   "name": "etat-des-lieux",
   "private": true,
-  "version": "0.5.0",
+  "version": "0.6.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,11 +9,10 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "dev:tel": "HTTPS=1 vite",
-    "test:parcours": "npm run build && node tests/parcours.mjs"
+    "test:parcours": "node tests/parcours.mjs"
   },
   "dependencies": {
-    "dexie": "^4.4.7",
-    "dexie-react-hooks": "^4.4.0",
+    "@supabase/supabase-js": "^2.120.0",
     "jszip": "^3.10.2",
     "pdf-lib": "^1.17.1",
     "react": "^19.3.1",

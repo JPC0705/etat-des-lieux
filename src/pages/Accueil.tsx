@@ -1,6 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { creerBail } from '../lib/bail'
-import { useLiveQuery } from 'dexie-react-hooks'
+import { useLiveQuery } from '../lib/live'
 import { db } from '../db'
 import { Ecran } from '../components/ui'
 import { formatDate } from '../lib/pdf'
