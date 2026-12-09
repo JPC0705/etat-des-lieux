@@ -86,6 +86,12 @@ async function signer(prefix) {
   const ko = await page.locator('.coches li.ko').allTextContents()
   console.log(prefix, 'contrôles KO:', ko)
   await shot(prefix + '-controles')
+  await page.getByRole('button', { name: 'Tout déplier' }).click()
+  const recap = page.locator('.recapitulatif')
+  const nbLignes = await recap.locator('.recap li').count()
+  if (nbLignes < 5) throw new Error('Récapitulatif vide : ' + nbLignes)
+  console.log(prefix, 'récapitulatif :', nbLignes, 'lignes,', await recap.locator('.photos img').count(), 'photos')
+  await recap.screenshot({ path: `${OUT}/${prefix}-recap.png` })
   for (const n of [0, 1]) {
     const c = page.locator('.signature canvas').first()
     await c.waitFor(); await c.scrollIntoViewIfNeeded()

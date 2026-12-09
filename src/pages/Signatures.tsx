@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from '../lib/live'
-import { db, etatLabel, type Edl } from '../db'
+import { db, type Edl } from '../db'
+import Recapitulatif from '../components/Recapitulatif'
 import { Ecran, TexteAuto, ZoneSignature } from '../components/ui'
 import { construireDocument, controlerMentions, verrouiller } from '../lib/model'
 import { formatDate, genererPdf, nomFichierPdf, telecharger } from '../lib/pdf'
@@ -55,31 +56,7 @@ export default function Signatures() {
         <button className="secondaire petit" onClick={apercu}>Aperçu du PDF (provisoire)</button>
       </section>
 
-      <section className="carte">
-        <h2>Récapitulatif</h2>
-        <p>{doc.logement.adresse} · Bailleur : {doc.proprietaire.nom} · Locataire : {doc.locataire.nom}</p>
-        {doc.pieces.map((p) => (
-          <details key={p.id}>
-            <summary>{p.nom}</summary>
-            <ul className="recap">
-              {p.elements.map((e) => (
-                <li key={e.elementId}>
-                  <strong>{e.nom}</strong> : {e.present === false ? 'absent' : etatLabel(e.etat)}
-                  {e.quantite != null && e.quantiteAttendue !== 1 && ` (×${e.quantite})`}
-                  {e.commentaire && ` – ${e.commentaire}`}
-                </li>
-              ))}
-            </ul>
-          </details>
-        ))}
-        <details>
-          <summary>Compteurs et clés</summary>
-          <ul className="recap">
-            {doc.compteurs.map((c) => <li key={c.id}>{c.type} : {c.index || '—'}</li>)}
-            {doc.cles.map((k) => <li key={k.id}>{k.type} {k.destination} : {k.nombre ?? '—'}</li>)}
-          </ul>
-        </details>
-      </section>
+      <Recapitulatif doc={doc} />
 
       <section className="carte">
         <h2>Réserves</h2>

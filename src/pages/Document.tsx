@@ -3,6 +3,7 @@ import { useLiveQuery } from '../lib/live'
 import { db } from '../db'
 import { Ecran } from '../components/ui'
 import SupprimerEdl from '../components/SupprimerEdl'
+import Recapitulatif from '../components/Recapitulatif'
 import { formatDate, nomFichierPdf, partagerOuTelecharger } from '../lib/pdf'
 import type { DocEdl } from '../lib/model'
 import { creerBail } from '../lib/bail'
@@ -29,6 +30,7 @@ export default function Document() {
         <code className="empreinte">{edl.hash}</code>
         <button className="secondaire petit" onClick={async () => { const w = window.open('', '_blank'); const pdf = await lirePdf('edls', id); if (pdf && w) w.location.href = URL.createObjectURL(pdf) }}>Ouvrir le PDF</button>
       </section>
+      <Recapitulatif doc={doc} avecReserves />
       {edl.type === 'entree' && (
         <section className="carte">
           <h2>Bail</h2>
